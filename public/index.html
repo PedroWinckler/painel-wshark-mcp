@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PAINEL_WSHARK — Blue Team &amp; Radar LAN (Wireshark MCP)</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <strong>PAINEL_WSHARK</strong>
+          <small>BLUE TEAM · MCP</small>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <a href="#visao-geral" class="active">Visão geral</a>
+        <a href="#radar">Radar LAN 360°</a>
+        <a href="#trafego">Tráfego &amp; Protocolos</a>
+        <a href="#achados">Triagem Blue Team</a>
+        <a href="#inspetor">Inspetor de Pacotes</a>
+        <a href="#verificador">Verificar Host</a>
+      </nav>
+
+      <div class="side-card">
+        <span class="side-label">INTERFACE ATIVA</span>
+        <strong id="side-iface">Verificando...</strong>
+        <small id="side-ip">—</small>
+        <small id="side-subnet">—</small>
+      </div>
+
+      <div class="side-card">
+        <div class="status-row">
+          <span class="orb" id="mcp-orb"></span>
+          <span class="side-label">WIRESHARK MCP</span>
+        </div>
+        <strong id="mcp-status">Verificando...</strong>
+        <small id="mcp-detail">Local-first (127.0.0.1)</small>
+      </div>
+    </aside>
+
+    <main class="main" id="visao-geral">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="top-eyebrow">ESTADO INICIAL LIMPO · AGUARDANDO CAPTURA</p>
+          <h1>Observatório de Rede Local &amp; Forense de Pacotes</h1>
+        </div>
+        <div class="actions">
+          <label class="btn btn-violet">
+            Enviar .pcap
+            <input type="file" id="upload-input" accept=".pcap,.pcapng,.cap" hidden>
+          </label>
+          <button class="btn btn-green" id="btn-download" disabled>Baixar .pcap</button>
+          <button class="btn btn-ghost" id="btn-live-open">Captura ao Vivo (MCP)</button>
+        </div>
+      </header>
+
+      <div class="alert" id="global-alert"></div>
+
+      <section class="panel control-bar">
+        <div class="control-top">
+          <div>
+            <h2>Radar da Sub-rede Local (Camadas L2 / L3 / L4)</h2>
+            <p class="muted">Descobre ativos via tabela ARP local, detecta MACs privados pelo bit U/L (<code>byte[0] &amp; 0x02</code>), opcionalmente audita portas TCP comuns e gera um <code>.pcap</code> real em <code>data/captures/</code>.</p>
+          </div>
+          <span class="pill pill-blue" id="current-capture-pill">Nenhuma captura analisada</span>
+        </div>
+        <div class="control-row">
+          <label class="consent-check">
+            <input type="checkbox" id="consent-check">
+            <span>Confirmo autorização para observar e auditar esta rede local.</span>
+          </label>
+          <div class="btn-group">
+            <button class="btn btn-blue" id="btn-radar-arp">Radar Passivo (ARP)</button>
+            <button class="btn btn-orange" id="btn-radar-active">Radar Ativo (ARP + Portas TCP)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="kpi-grid">
+        <article class="kpi">
+          <span class="kpi-label">PACOTES OBSERVADOS</span>
+          <strong class="kpi-value c-blue" id="kpi-packets">—</strong>
+          <small id="kpi-bytes">aguardando captura real</small>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">HOSTS NA CAPTURA</span>
+          <strong class="kpi-value c-green" id="kpi-hosts">—</strong>
+          <small id="kpi-hosts-sub">IPs observados nos pacotes</small>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">ACHADOS BLUE TEAM</span>
+          <strong class="kpi-value c-orange" id="kpi-findings">—</strong>
+          <small id="kpi-findings-sub">nenhuma captura analisada</small>
+        </article>
+        <article class="kpi">
+          <span class="kpi-label">PROTOCOLOS</span>
+          <strong class="kpi-value c-violet" id="kpi-protocols">—</strong>
+          <small id="kpi-duration">camadas L2/L3/L4/L7</small>
+        </article>
+      </section>
+
+      <section class="row-two" id="radar">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">VISUALIZAÇÃO POLAR</span>
+              <h2>Radar Topológico 360°</h2>
+            </div>
+            <div class="segmented">
+              <button class="seg active" id="view-radar-btn">Radar 360°</button>
+              <button class="seg" id="view-topo-btn">Grafo IP</button>
+            </div>
+          </div>
+          <div class="visual-box" id="radar-stage">
+            <canvas id="radar-canvas" width="460" height="300"></canvas>
+            <div id="topology-stage" class="hidden"></div>
+          </div>
+          <div class="legend-strip">
+            <span><i class="dot-c c-bg-green"></i>Anel interno: Gateways</span>
+            <span><i class="dot-c c-bg-blue"></i>Anel médio: Estações / Este Host</span>
+            <span><i class="dot-c c-bg-orange"></i>Anel externo: MAC Privado (U/L)</span>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">INVENTÁRIO OBSERVADO</span>
+              <h2>Dispositivos na Sub-rede</h2>
+            </div>
+            <span class="pill pill-green" id="host-count-pill">0 hosts</span>
+          </div>
+          <div class="host-list" id="host-list">
+            <div class="empty">Nenhum host mapeado ainda. Marque a autorização acima e execute o Radar LAN.</div>
+          </div>
+        </article>
+      </section>
+
+      <section class="row-two" id="trafego">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">I/O GRAPH · TEMPO RELATIVO</span>
+              <h2>Tráfego ao longo do tempo</h2>
+            </div>
+            <span class="pill pill-blue">T+Ns</span>
+          </div>
+          <div class="visual-box" id="timeline-box">
+            <div class="empty">Sem tráfego analisado. Execute o Radar LAN ou envie um arquivo <code>.pcap</code>.</div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">HIERARQUIA REAL</span>
+              <h2>Protocolos observados</h2>
+            </div>
+          </div>
+          <div class="visual-box" id="donut-box">
+            <div class="empty">Aguardando captura.</div>
+          </div>
+        </article>
+      </section>
+
+      <section class="row-two" id="achados">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">TRIAGEM DEFENSIVA</span>
+              <h2>Achados com Evidência</h2>
+            </div>
+            <span class="pill pill-orange">Detecção ≠ Incidente</span>
+          </div>
+          <div class="findings-list" id="findings-list">
+            <div class="empty">Nenhuma captura analisada — ainda não existe conclusão sobre a rede.</div>
+          </div>
+          <p class="note">Clique em qualquer achado para abrir a Gaveta Forense com filtro Wireshark, comando <code>tshark</code>, MITRE ATT&amp;CK e mitigação.</p>
+        </article>
+
+        <article class="panel" id="verificador">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">AUDITORIA PONTUAL</span>
+              <h2>Verificação Manual de Host &amp; Portas</h2>
+            </div>
+          </div>
+          <p class="muted">Testa conectividade TCP (read-only) em um IPv4 privado autorizado da rede local.</p>
+          <div class="form-row">
+            <input type="text" id="verify-ip" placeholder="IP privado (ex.: 192.168.1.1)">
+            <input type="text" id="verify-ports" value="21,22,23,53,80,443,445,3389,8080" placeholder="Portas CSV">
+            <button class="btn btn-blue" id="btn-verify-host">Verificar</button>
+          </div>
+          <div class="probe-results" id="probe-results">
+            <div class="empty">Informe um IP privado (ou <code>127.0.0.1</code>) e clique em Verificar.</div>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" id="inspetor">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">DISSECAÇÃO DE FRAMES</span>
+            <h2>Inspetor de Pacotes</h2>
+          </div>
+          <input type="text" class="filter-input" id="pkt-filter" placeholder="Filtrar (ex.: ARP, TCP, HTTP, 23, 192.168)">
+        </div>
+        <div class="table-wrap">
+          <table class="pkt-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Tempo</th>
+                <th>Origem</th>
+                <th>Destino</th>
+                <th>Protocolo</th>
+                <th>Bytes</th>
+                <th>Resumo</th>
+              </tr>
+            </thead>
+            <tbody id="pkt-tbody">
+              <tr><td colspan="7" class="empty-cell">Aguardando captura para listar pacotes.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre class="payload-view" id="pkt-detail">Selecione um frame na tabela para visualizar detalhes e payload.</pre>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="live-modal">
+    <div class="modal">
+      <h3>Captura ao Vivo via Wireshark MCP</h3>
+      <p class="muted">Invoca <code>wireshark_capture</code> (perfil <code>full</code>) salvando o arquivo em <code>data/captures/</code>.</p>
+      <label class="field-lbl">Interface</label>
+      <select id="live-iface"><option value="">Carregando...</option></select>
+      <div class="form-row">
+        <div style="flex:1">
+          <label class="field-lbl">Duração (5–300s)</label>
+          <input type="number" id="live-duration" value="15" min="5" max="300">
+        </div>
+        <div style="flex:2">
+          <label class="field-lbl">Filtro BPF opcional</label>
+          <input type="text" id="live-filter" placeholder="ex.: tcp or udp port 53">
+        </div>
+      </div>
+      <label class="consent-check">
+        <input type="checkbox" id="live-consent">
+        <span>Confirmo autorização para capturar nesta interface.</span>
+      </label>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="btn-live-cancel">Cancelar</button>
+        <button class="btn btn-blue" id="btn-live-start">Iniciar Captura</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="drawer" id="evidence-drawer">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow" id="dr-cat">ACHADO</span>
+        <h3 id="dr-title">Evidência Forense</h3>
+      </div>
+      <button class="btn btn-ghost" id="btn-drawer-close">Fechar ✕</button>
+    </div>
+    <div class="btn-group">
+      <span class="pill pill-red" id="dr-sev">ALTA</span>
+      <span class="pill pill-blue" id="dr-conf">Candidato</span>
+      <span class="pill pill-violet" id="dr-mitre">MITRE</span>
+    </div>
+    <p id="dr-summary" class="muted"></p>
+    <div>
+      <span class="eyebrow">EVIDÊNCIAS OBSERVADAS</span>
+      <ul id="dr-evidence" class="bullet-list"></ul>
+    </div>
+    <div>
+      <span class="eyebrow">FILTRO DE EXIBIÇÃO DO WIRESHARK</span>
+      <div class="code-box"><code id="dr-filter"></code><button class="btn btn-blue btn-xs" data-copy="dr-filter">Copiar</button></div>
+    </div>
+    <div>
+      <span class="eyebrow">COMANDO TSHARK EQUIVALENTE</span>
+      <div class="code-box"><code id="dr-tshark"></code><button class="btn btn-blue btn-xs" data-copy="dr-tshark">Copiar</button></div>
+    </div>
+    <div>
+      <span class="eyebrow">IMPACTO</span>
+      <p id="dr-impact" class="muted"></p>
+    </div>
+    <div>
+      <span class="eyebrow">MITIGAÇÃO</span>
+      <ul id="dr-mitigation" class="bullet-list green-list"></ul>
+    </div>
+  </aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>
