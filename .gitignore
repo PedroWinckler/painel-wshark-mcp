@@ -1,0 +1,13 @@
+out/
+*.class
+data/captures/*
+!data/captures/.gitkeep
+*.pcap
+*.pcapng
+*.cap
+.env
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
